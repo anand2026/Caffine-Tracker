@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../app/theme.dart';
+import '../../dashboard/services/dashboard_service.dart';
+import '../../dashboard/models/drink.dart';
+import '../services/history_service.dart';
+import 'widgets/monthly_calendar.dart';
+import 'widgets/daily_summary_card.dart';
+import 'widgets/detailed_drink_log.dart';
+import 'widgets/history_insights_section.dart';
+import 'widgets/filter_export_section.dart';
+
+class HistoryPage extends StatefulWidget {
+  final DashboardService dashboardService;
+
+  const HistoryPage({
+    super.key,
+    required this.dashboardService,
+  });
+
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  late final HistoryService _historyService;
+  DateTime _currentMonth = DateTime.now();
+  DateTime? _selectedDate;
+  String? _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    _historyService = HistoryService(widget.dashboardService);
+    _selectedDate = DateTime.now();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final drinksMap = _historyService.getDrinksForMonth(_currentMonth);
+    final selectedDay = _selectedDate != null
+        ? _historyService.getCalendarDay(_selectedDate!)
+        : null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('History'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+      ),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: MonthlyCalendar(
+              currentMonth: _currentMonth,
+              drinksMap: drinksMap,
+              selectedDate: _selectedDate,
+              onDateSelected: _onDateSelected,
+              onPreviousMonth: _onPreviousMonth,
+              onNextMonth: _onNextMonth,
+            ),
+          ),
+          if (selectedDay != null) ...[
+            SliverToBoxAdapter(
+              child: DailySummaryCard(calendarDay: selectedDay),
+            ),
+            SliverToBoxAdapter(
+              child: FilterExportSection(
+                availableCategories: _getAvailableCategories(),
+                selectedCategory: _selectedCategory,
+                onCategoryChanged: _onCategoryChanged,
+                onExportWeekly: _onExportWeekly,
+                onExportMonthly: _onExportMonthly,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: DetailedDrinkLog(
+                drinks: _getFilteredDrinks(),
+                selectedCategory: _selectedCategory,
+                onDeleteDrink: _onDeleteDrink,
+                onEditDrink: _onEditDrink,
+              ),
+            ),
+            if (selectedDay.hasDrinks)
+              SliverToBoxAdapter(
+                child: HistoryInsightsSection(
+                  weeklyInsights: _historyService.getWeeklyInsights(_selectedDate!),
+                  monthlyInsights: _historyService.getMonthlyInsights(_selectedDate!),
+                ),
+              ),
+          ] else ...[
+            SliverToBoxAdapter(
+              child: Card(
+                margin: const EdgeInsets.all(16),
+                child: Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.calendar_today,
+                        size: 48,
+                        color: AppTheme.textSecondary,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Select a date to view your caffeine history',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: AppTheme.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SliverToBoxAdapter(
+            child: SizedBox(height: 100),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _onDateSelected(DateTime date) {
+    setState(() {
+      _selectedDate = date;
+      _selectedCategory = null; // Reset filter when changing date
+    });
+  }
+
+  void _onPreviousMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1);
+      _selectedDate = null;
+      _selectedCategory = null;
+    });
+  }
+
+  void _onNextMonth() {
+    setState(() {
+      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1);
+      _selectedDate = null;
+      _selectedCategory = null;
+    });
+  }
+
+  void _onCategoryChanged(String? category) {
+    setState(() {
+      _selectedCategory = category;
+    });
+  }
+
+  void _onDeleteDrink(String drinkId) {
+    widget.dashboardService.deleteDrink(drinkId);
+    setState(() {});
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Drink deleted successfully'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _onEditDrink(drink) {
+    widget.dashboardService.updateDrink(drink);
+    setState(() {});
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Drink updated successfully'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _onExportWeekly() {
+    if (_selectedDate == null) return;
+
+    final endDate = _selectedDate!;
+    final startDate = endDate.subtract(const Duration(days: 6));
+    final csvData = _historyService.generateCSVReport(startDate, endDate);
+
+    _showExportDialog('Weekly Report', csvData);
+  }
+
+  void _onExportMonthly() {
+    final startDate = DateTime(_currentMonth.year, _currentMonth.month, 1);
+    final endDate = DateTime(_currentMonth.year, _currentMonth.month + 1, 0);
+    final csvData = _historyService.generateCSVReport(startDate, endDate);
+
+    _showExportDialog('Monthly Report', csvData);
+  }
+
+  void _showExportDialog(String title, String csvData) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your report has been generated. Copy the data below:',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              height: 200,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.backgroundWhite,
+                border: Border.all(color: AppTheme.dividerGray),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SingleChildScrollView(
+                child: Text(
+                  csvData,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
+            child: const Text('Close'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: csvData));
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Report copied to clipboard'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryGreen,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Copy to Clipboard'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<String> _getAvailableCategories() {
+    if (_selectedDate == null) return ['All'];
+    return _historyService.getAvailableCategories(_selectedDate!);
+  }
+
+  List<Drink> _getFilteredDrinks() {
+    if (_selectedDate == null) return [];
+    return _historyService.getFilteredDrinks(_selectedDate!, _selectedCategory);
+  }
+}
