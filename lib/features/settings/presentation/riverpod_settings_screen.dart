@@ -710,12 +710,15 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Theme',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primaryGreen,
-              ),
+            Row(
+              children: [
+                const Icon(Icons.palette, color: AppTheme.primaryGreen),
+                const SizedBox(width: 8),
+                Text(
+                  'App Theme',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ],
             ),
             Row(
               children: [
