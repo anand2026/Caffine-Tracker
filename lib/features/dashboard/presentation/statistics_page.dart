@@ -53,12 +53,14 @@ class _StatisticsPageState extends State<StatisticsPage> {
   }
 
   Widget _buildTimeframeTabs() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppTheme.backgroundWhite,
+        color: isDark ? AppTheme.cardDark : AppTheme.backgroundWhite,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.dividerGray),
+        border: Border.all(color: isDark ? AppTheme.dividerDark : AppTheme.dividerGray),
       ),
       child: Row(
         children: StatsTimeframe.values.map((timeframe) {
