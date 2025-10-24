@@ -186,6 +186,7 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
 
     return MaterialApp(
       title: 'Caffeine Tracker',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode == model.ThemeMode.light
