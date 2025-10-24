@@ -13,46 +13,150 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
 
   Future<void> initialize() async {
-    // Initialize timezone database
-    tz.initializeTimeZones();
-
-    // Set local timezone - use UTC as safe default if local timezone not found
     try {
-      // Try common timezone names for better local time support
-      final String timeZoneName = DateTime.now().timeZoneName;
+      // Initialize timezone database
+      tz.initializeTimeZones();
 
-      // Common timezone mappings
-      const timezoneMap = {
-        'IST': 'Asia/Kolkata',
-        'PST': 'America/Los_Angeles',
-        'EST': 'America/New_York',
-        'CST': 'America/Chicago',
-        'MST': 'America/Denver',
-        'GMT': 'Europe/London',
-        'CET': 'Europe/Paris',
-      };
+      // Set local timezone - use UTC as safe default if local timezone not found
+      try {
+        // Try common timezone names for better local time support
+        final String timeZoneName = DateTime.now().timeZoneName;
 
-      final String locationName = timezoneMap[timeZoneName] ?? 'UTC';
-      tz.setLocalLocation(tz.getLocation(locationName));
+        // Common timezone mappings
+        const timezoneMap = {
+          'IST': 'Asia/Kolkata',
+          'PST': 'America/Los_Angeles',
+          'EST': 'America/New_York',
+          'CST': 'America/Chicago',
+          'MST': 'America/Denver',
+          'GMT': 'Europe/London',
+          'CET': 'Europe/Paris',
+        };
+
+        final String locationName = timezoneMap[timeZoneName] ?? 'UTC';
+        tz.setLocalLocation(tz.getLocation(locationName));
+      } catch (e) {
+        // Fallback to UTC if timezone detection fails
+        tz.setLocalLocation(tz.getLocation('UTC'));
+      }
+
+      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosSettings = DarwinInitializationSettings(
+        requestAlertPermission: false,  // Don't auto-request on iOS
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+
+      const initSettings = InitializationSettings(
+        android: androidSettings,
+        iOS: iosSettings,
+      );
+
+      // Initialize without callback to avoid v17.x "Missing type parameter" bug
+      try {
+        await _notifications.initialize(initSettings);
+        print('[NotificationService] Successfully initialized');
+      } catch (e) {
+        print('[NotificationService] Error during initialization: $e');
+        // Continue anyway - notifications may still work
+      }
+
+      // Create notification channels AFTER initializing
+      await _createNotificationChannels();
     } catch (e) {
-      // Fallback to UTC if timezone detection fails
-      tz.setLocalLocation(tz.getLocation('UTC'));
+      print('[NotificationService] Fatal error initializing notification service: $e');
+      rethrow;
     }
+  }
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: false,  // Don't auto-request on iOS
-      requestBadgePermission: false,
-      requestSoundPermission: false,
+  /// Create notification channels for Android 8.0+
+  /// Required for notifications to work properly on Android 14+
+  Future<void> _createNotificationChannels() async {
+    final androidImpl = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+    if (androidImpl == null) return; // Not Android
+
+    // Test notification channel
+    const testChannel = AndroidNotificationChannel(
+      'test_channel',
+      'Test Notifications',
+      description: 'Test notification channel',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
     );
 
-    const initSettings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
+    // Test scheduled notification channel
+    const testScheduledChannel = AndroidNotificationChannel(
+      'test_scheduled',
+      'Test Scheduled Notifications',
+      description: 'Test scheduled notification channel',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
     );
 
-    await _notifications.initialize(initSettings);
-    // Don't automatically request permission - let the custom dialog handle it
+    // Limit alert channel
+    const limitAlertChannel = AndroidNotificationChannel(
+      'limit_alert',
+      'Caffeine Limit Alert',
+      description: 'Notifications when nearing caffeine limit',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    // Evening reminder channel
+    const eveningReminderChannel = AndroidNotificationChannel(
+      'evening_reminder',
+      'Evening Reminder',
+      description: 'Evening caffeine intake reminder',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    // Daily summary channel
+    const dailySummaryChannel = AndroidNotificationChannel(
+      'daily_summary',
+      'Daily Summary',
+      description: 'Daily caffeine intake summary',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    // App open alert channel
+    const appOpenAlertChannel = AndroidNotificationChannel(
+      'app_open_alert',
+      'App Open Alert',
+      description: 'Notifications when potentially high-caffeine apps are opened',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    // Caffeine reminder channel
+    const caffeineReminderChannel = AndroidNotificationChannel(
+      'caffeine_reminder',
+      'Caffeine Reminder',
+      description: 'General caffeine intake reminders',
+      importance: Importance.defaultImportance,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    // Create all channels
+    await androidImpl.createNotificationChannel(testChannel);
+    await androidImpl.createNotificationChannel(testScheduledChannel);
+    await androidImpl.createNotificationChannel(limitAlertChannel);
+    await androidImpl.createNotificationChannel(eveningReminderChannel);
+    await androidImpl.createNotificationChannel(dailySummaryChannel);
+    await androidImpl.createNotificationChannel(appOpenAlertChannel);
+    await androidImpl.createNotificationChannel(caffeineReminderChannel);
+
+    print('[NotificationService] Created all notification channels');
   }
 
   Future<bool> requestNotificationPermission() async {
@@ -102,6 +206,46 @@ class NotificationService {
     final wasRequested = await wasNotificationPermissionRequested();
     final isGranted = await isNotificationPermissionGranted();
     return !wasRequested || !isGranted;
+  }
+
+  /// Check if exact alarms can be scheduled (Android 12+)
+  /// Required for Android 14+ where SCHEDULE_EXACT_ALARM is denied by default
+  Future<bool> canScheduleExactAlarms() async {
+    final androidImpl = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+    if (androidImpl == null) return true; // Not Android
+
+    try {
+      final canSchedule = await androidImpl.canScheduleExactNotifications();
+      print('[NotificationService] Can schedule exact alarms: $canSchedule');
+      return canSchedule ?? false;
+    } catch (e) {
+      print('[NotificationService] Error checking exact alarm permission: $e');
+      return false;
+    }
+  }
+
+  /// Request exact alarm permission (Android 14+)
+  /// Opens system settings where user can grant the permission
+  Future<bool> requestExactAlarmPermission() async {
+    final androidImpl = _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+    if (androidImpl == null) return true; // Not Android
+
+    try {
+      print('[NotificationService] Requesting exact alarm permission...');
+      await androidImpl.requestExactAlarmsPermission();
+
+      // Check if permission was granted after request
+      final canSchedule = await canScheduleExactAlarms();
+      print('[NotificationService] Exact alarm permission granted: $canSchedule');
+      return canSchedule;
+    } catch (e) {
+      print('[NotificationService] Error requesting exact alarm permission: $e');
+      return false;
+    }
   }
 
   Future<void> showTestNotification() async {
@@ -221,6 +365,13 @@ class NotificationService {
       return;
     }
 
+    // Check if we can schedule exact alarms (Android 14+ requirement)
+    final canSchedule = await canScheduleExactAlarms();
+    if (!canSchedule) {
+      print('[NotificationService] WARNING: Cannot schedule exact alarms. Permission may be denied on Android 14+');
+      // Still attempt to schedule - it will fail gracefully or use inexact timing
+    }
+
     // Parse time string (format: "HH:mm")
     final timeParts = timeString.split(':');
     final hour = int.parse(timeParts[0]);
@@ -261,18 +412,22 @@ class NotificationService {
     const iosDetails = DarwinNotificationDetails();
     const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
-    await _notifications.zonedSchedule(
-      1, // Notification ID for evening reminder
-      'Evening Reminder',
-      'Time to review your caffeine intake for today!',
-      scheduledDate,
-      notificationDetails,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
-    );
+    try {
+      await _notifications.zonedSchedule(
+        1, // Notification ID for evening reminder
+        'Evening Reminder',
+        'Time to review your caffeine intake for today!',
+        scheduledDate,
+        notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
+      );
 
-    print('[NotificationService] Evening reminder scheduled successfully for: $scheduledDate');
+      print('[NotificationService] Evening reminder scheduled successfully for: $scheduledDate');
+    } catch (e) {
+      print('[NotificationService] Error scheduling evening reminder: $e');
+      // Fail silently - app still works without scheduled notifications
+    }
   }
 
   Future<void> scheduleDailySummary() async {
@@ -286,6 +441,13 @@ class NotificationService {
       await _notifications.cancel(2); // Cancel daily summary
       print('[NotificationService] Daily summary cancelled');
       return;
+    }
+
+    // Check if we can schedule exact alarms (Android 14+ requirement)
+    final canSchedule = await canScheduleExactAlarms();
+    if (!canSchedule) {
+      print('[NotificationService] WARNING: Cannot schedule exact alarms. Permission may be denied on Android 14+');
+      // Still attempt to schedule - it will fail gracefully or use inexact timing
     }
 
     // Parse time string (format: "HH:mm")
@@ -328,18 +490,22 @@ class NotificationService {
     const iosDetails = DarwinNotificationDetails();
     const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
-    await _notifications.zonedSchedule(
-      2, // Notification ID for daily summary
-      'Daily Caffeine Summary',
-      'Check your caffeine intake summary for today!',
-      scheduledDate,
-      notificationDetails,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
-    );
+    try {
+      await _notifications.zonedSchedule(
+        2, // Notification ID for daily summary
+        'Daily Caffeine Summary',
+        'Check your caffeine intake summary for today!',
+        scheduledDate,
+        notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
+      );
 
-    print('[NotificationService] Daily summary scheduled successfully for: $scheduledDate');
+      print('[NotificationService] Daily summary scheduled successfully for: $scheduledDate');
+    } catch (e) {
+      print('[NotificationService] Error scheduling daily summary: $e');
+      // Fail silently - app still works without scheduled notifications
+    }
   }
 
   Future<void> cancelAll() async {
@@ -371,17 +537,20 @@ class NotificationService {
     const iosDetails = DarwinNotificationDetails();
     const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
-    await _notifications.zonedSchedule(
-      999, // Test notification ID
-      'Test Scheduled Notification',
-      'This notification was scheduled and should appear in 10 seconds!',
-      scheduledDate,
-      notificationDetails,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-    );
+    try {
+      await _notifications.zonedSchedule(
+        999, // Test notification ID
+        'Test Scheduled Notification',
+        'This notification was scheduled and should appear in 10 seconds!',
+        scheduledDate,
+        notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
 
-    print('[NotificationService] Test notification scheduled successfully');
+      print('[NotificationService] Test notification scheduled successfully');
+    } catch (e) {
+      print('[NotificationService] Error scheduling test notification: $e');
+    }
   }
 
   Future<void> disableNotifications() async {

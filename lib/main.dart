@@ -19,6 +19,13 @@ void main() async {
     await notificationService.initialize();
     print('[main] Notification service initialized successfully');
 
+    // Check and request exact alarm permission if needed (Android 14+)
+    final canScheduleExact = await notificationService.canScheduleExactAlarms();
+    if (!canScheduleExact) {
+      print('[main] Exact alarm permission not granted - notifications may not work on Android 14+');
+      // The permission request will be handled by the UI when user enables notifications
+    }
+
     // Schedule daily notifications on app start
     print('[main] Scheduling notifications...');
     await notificationService.scheduleEveningReminder();
@@ -110,6 +117,9 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
                   // Open system settings directly for notification permission
                   // Don't close dialog - let it close when permission is granted
                   await AppSettings.openAppSettings(type: AppSettingsType.notification);
+
+                  // Also request exact alarm permission for Android 14+
+                  // This will be handled when the user returns to the app
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF2E7D32),
@@ -154,6 +164,13 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
             final prefs = await SharedPreferences.getInstance();
             await prefs.setBool('notification_permission_requested', true);
             await prefs.setBool('notification_permission_granted', true);
+
+            // Check if exact alarm permission is also granted (Android 14+)
+            final canScheduleExact = await _notificationService.canScheduleExactAlarms();
+            if (!canScheduleExact) {
+              // Request exact alarm permission for scheduled notifications
+              await _notificationService.requestExactAlarmPermission();
+            }
           }
         } else {
           // Update the dialog state
