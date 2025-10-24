@@ -2,9 +2,11 @@ import '../../../features/dashboard/models/drink.dart';
 import '../../../features/dashboard/services/dashboard_service.dart';
 import '../models/calendar_day.dart';
 import '../models/history_insights.dart';
+import '../../settings/services/settings_service.dart';
 
 class HistoryService {
   final DashboardService _dashboardService;
+  final SettingsService _settingsService = SettingsService();
 
   HistoryService(this._dashboardService);
 
@@ -33,7 +35,9 @@ class HistoryService {
   Future<CalendarDay> getCalendarDay(DateTime date) async {
     final allDrinks = await _dashboardService.getAllDrinks();
     final drinks = _getDrinksForDate(allDrinks, date);
-    return CalendarDay.fromDrinks(date, drinks);
+    final settings = await _settingsService.getSettings();
+    final dailyLimit = settings.dailyLimitMg ?? 400;
+    return CalendarDay.fromDrinks(date, drinks, dailyLimit: dailyLimit);
   }
 
   Future<HistoryInsights> getWeeklyInsights(DateTime date) async {
@@ -41,7 +45,7 @@ class HistoryService {
     final endOfWeek = startOfWeek.add(const Duration(days: 6));
     final allDrinks = await _dashboardService.getAllDrinks();
 
-    return _getInsightsForPeriod(allDrinks, startOfWeek, endOfWeek);
+    return await _getInsightsForPeriod(allDrinks, startOfWeek, endOfWeek);
   }
 
   Future<HistoryInsights> getMonthlyInsights(DateTime date) async {
@@ -49,7 +53,7 @@ class HistoryService {
     final endOfMonth = DateTime(date.year, date.month + 1, 0);
     final allDrinks = await _dashboardService.getAllDrinks();
 
-    return _getInsightsForPeriod(allDrinks, startOfMonth, endOfMonth);
+    return await _getInsightsForPeriod(allDrinks, startOfMonth, endOfMonth);
   }
 
   Future<List<Drink>> getFilteredDrinks(DateTime date, String? category) async {
@@ -111,9 +115,11 @@ class HistoryService {
     }).toList();
   }
 
-  HistoryInsights _getInsightsForPeriod(List<Drink> allDrinks, DateTime startDate, DateTime endDate) {
+  Future<HistoryInsights> _getInsightsForPeriod(List<Drink> allDrinks, DateTime startDate, DateTime endDate) async {
     final drinksMap = _getDrinksForPeriod(allDrinks, startDate, endDate);
-    return HistoryInsights.calculate(drinksMap, startDate, endDate);
+    final settings = await _settingsService.getSettings();
+    final dailyLimit = settings.dailyLimitMg ?? 400;
+    return HistoryInsights.calculate(drinksMap, startDate, endDate, dailyLimit: dailyLimit);
   }
 
   Map<DateTime, List<Drink>> _getDrinksForPeriod(List<Drink> allDrinks, DateTime startDate, DateTime endDate) {

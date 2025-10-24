@@ -34,6 +34,17 @@ class AppTheme {
       brightness: Brightness.light,
       primaryColor: primaryGreen,
       scaffoldBackgroundColor: backgroundWhite,
+      colorScheme: const ColorScheme.light(
+        primary: primaryGreen,
+        secondary: primaryTeal,
+        surface: Color(0xFFF5F5F5),
+        error: dangerRed,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: textPrimary,
+        onError: Colors.white,
+        outline: dividerGray,
+      ),
       cardTheme: CardThemeData(
         color: cardWhite,
         elevation: 2,
@@ -50,6 +61,32 @@ class AppTheme {
           fontSize: 20,
           fontWeight: FontWeight.w600,
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFF5F5F5),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dividerGray),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dividerGray),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: primaryGreen, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dangerRed),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dangerRed, width: 2),
+        ),
+        labelStyle: const TextStyle(color: textSecondary),
+        hintStyle: const TextStyle(color: textSecondary),
       ),
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
@@ -98,6 +135,17 @@ class AppTheme {
       brightness: Brightness.dark,
       primaryColor: primaryGreen,
       scaffoldBackgroundColor: backgroundDark,
+      colorScheme: const ColorScheme.dark(
+        primary: primaryGreen,
+        secondary: primaryTeal,
+        surface: Color(0xFF2A2A2A),
+        error: dangerRed,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: textPrimaryDark,
+        onError: Colors.white,
+        outline: dividerDark,
+      ),
       cardTheme: CardThemeData(
         color: cardDark,
         elevation: 2,
@@ -114,6 +162,32 @@ class AppTheme {
           fontSize: 20,
           fontWeight: FontWeight.w600,
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF2A2A2A),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dividerDark),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dividerDark),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: primaryGreen, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dangerRed),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: dangerRed, width: 2),
+        ),
+        labelStyle: const TextStyle(color: textSecondaryDark),
+        hintStyle: const TextStyle(color: textSecondaryDark),
       ),
       textTheme: const TextTheme(
         headlineLarge: TextStyle(

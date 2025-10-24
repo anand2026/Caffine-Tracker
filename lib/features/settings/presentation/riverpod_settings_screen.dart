@@ -23,6 +23,9 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
   Timer? _permissionCheckTimer;
   bool _lastKnownPermissionStatus = false;
 
+  // Local state for smooth slider updates - only saves to DB when dragging ends
+  int? _localDailyLimit;
+
   @override
   void initState() {
     super.initState();
@@ -133,7 +136,9 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
   }
 
   Widget _buildDailyLimitSection(BuildContext context, WidgetRef ref, model.Settings settings) {
-    final currentLimit = settings.dailyLimitMg ?? 400;
+    // Use local state for smooth updates, fallback to settings value
+    _localDailyLimit ??= settings.dailyLimitMg ?? 400;
+    final currentLimit = _localDailyLimit!;
 
     return Card(
       child: Padding(
@@ -160,7 +165,7 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _getLimitZoneColor(currentLimit).withOpacity(0.1),
+                color: _getLimitZoneColor(currentLimit).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: _getLimitZoneColor(currentLimit)),
               ),
@@ -190,8 +195,13 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
               divisions: 50,
               activeColor: _getLimitZoneColor(currentLimit),
               onChanged: (value) {
-                ref.read(settingsProvider.notifier).updateDailyLimit(value.round());
+                setState(() {
+                  _localDailyLimit = value.round();
+                });
                 HapticFeedback.selectionClick();
+              },
+              onChangeEnd: (value) {
+                ref.read(settingsProvider.notifier).updateDailyLimit(value.round());
               },
             ),
             Row(

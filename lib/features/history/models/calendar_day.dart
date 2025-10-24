@@ -7,21 +7,24 @@ class CalendarDay {
   final List<Drink> drinks;
   final int totalCaffeine;
   final IntakeStatus status;
+  final int dailyLimit;
 
   CalendarDay({
     required this.date,
     required this.drinks,
     required this.totalCaffeine,
     required this.status,
+    required this.dailyLimit,
   });
 
-  static IntakeStatus _calculateStatus(int totalCaffeine) {
-    if (totalCaffeine <= 300) return IntakeStatus.safe;
-    if (totalCaffeine <= 400) return IntakeStatus.nearLimit;
+  static IntakeStatus _calculateStatus(int totalCaffeine, int dailyLimit) {
+    final safeThreshold = (dailyLimit * 0.75).round();
+    if (totalCaffeine <= safeThreshold) return IntakeStatus.safe;
+    if (totalCaffeine <= dailyLimit) return IntakeStatus.nearLimit;
     return IntakeStatus.exceeded;
   }
 
-  factory CalendarDay.fromDrinks(DateTime date, List<Drink> drinks) {
+  factory CalendarDay.fromDrinks(DateTime date, List<Drink> drinks, {int dailyLimit = 400}) {
     final totalCaffeine = drinks.fold<int>(
       0,
       (sum, drink) => sum + (drink.caffeineAmount ?? 0),
@@ -31,13 +34,14 @@ class CalendarDay {
       date: date,
       drinks: drinks,
       totalCaffeine: totalCaffeine,
-      status: _calculateStatus(totalCaffeine),
+      status: _calculateStatus(totalCaffeine, dailyLimit),
+      dailyLimit: dailyLimit,
     );
   }
 
   bool get hasDrinks => drinks.isNotEmpty;
 
-  double get progressPercentage => (totalCaffeine / 400.0).clamp(0.0, 1.0);
+  double get progressPercentage => (totalCaffeine / dailyLimit.toDouble()).clamp(0.0, 1.0);
 
   String get statusLabel {
     switch (status) {

@@ -24,12 +24,28 @@ class _HistoryPageState extends State<HistoryPage> {
   DateTime _selectedMonth = DateTime.now();
   DateTime? _selectedDate;
   String _selectedCategory = 'All';
+  int _dailyLimit = 400;
 
   @override
   void initState() {
     super.initState();
     _historyService = HistoryService(widget.dashboardService);
     _selectedDate = DateTime.now();
+    _loadDailyLimit();
+  }
+
+  Future<void> _loadDailyLimit() async {
+    final settingsService = SettingsService();
+    final settings = await settingsService.getSettings();
+    setState(() {
+      _dailyLimit = settings.dailyLimitMg ?? 400;
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadDailyLimit();
   }
 
   @override
@@ -164,7 +180,7 @@ class _HistoryPageState extends State<HistoryPage> {
         final date = currentDate.add(Duration(days: i));
         final dateKey = DateTime(date.year, date.month, date.day);
         final drinks = drinksMap[dateKey] ?? [];
-        final calendarDay = CalendarDay.fromDrinks(date, drinks);
+        final calendarDay = CalendarDay.fromDrinks(date, drinks, dailyLimit: _dailyLimit);
 
         weekDays.add(_buildCalendarDay(date, calendarDay));
       }
@@ -189,13 +205,13 @@ class _HistoryPageState extends State<HistoryPage> {
     if (calendarDay.hasDrinks) {
       switch (calendarDay.status) {
         case IntakeStatus.safe:
-          dotColor = Colors.green;
+          dotColor = AppTheme.safeGreen;
           break;
         case IntakeStatus.nearLimit:
-          dotColor = Colors.orange;
+          dotColor = AppTheme.warningYellow;
           break;
         case IntakeStatus.exceeded:
-          dotColor = Colors.red;
+          dotColor = AppTheme.dangerRed;
           break;
       }
     }
@@ -297,7 +313,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       ),
                     ),
                     Text(
-                      ' / 400mg',
+                      ' / ${_dailyLimit}mg',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: AppTheme.getTextSecondary(context),
                       ),
@@ -501,11 +517,11 @@ class _HistoryPageState extends State<HistoryPage> {
   Color _getStatusColor(IntakeStatus status) {
     switch (status) {
       case IntakeStatus.safe:
-        return Colors.green;
+        return AppTheme.safeGreen;
       case IntakeStatus.nearLimit:
-        return Colors.orange;
+        return AppTheme.warningYellow;
       case IntakeStatus.exceeded:
-        return Colors.red;
+        return AppTheme.dangerRed;
     }
   }
 

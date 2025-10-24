@@ -31,7 +31,7 @@ class MonthlyCalendar extends StatelessWidget {
           children: [
             _buildHeader(context),
             const SizedBox(height: 16),
-            _buildWeekdayHeaders(),
+            _buildWeekdayHeaders(context),
             const SizedBox(height: 8),
             _buildCalendarGrid(context),
           ],
@@ -42,8 +42,18 @@ class MonthlyCalendar extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context) {
     final monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
 
     return Row(
@@ -52,9 +62,7 @@ class MonthlyCalendar extends StatelessWidget {
         IconButton(
           onPressed: onPreviousMonth,
           icon: const Icon(Icons.chevron_left),
-          style: IconButton.styleFrom(
-            backgroundColor: AppTheme.dividerGray,
-          ),
+          style: IconButton.styleFrom(backgroundColor: AppTheme.dividerGray),
         ),
         Text(
           '${monthNames[currentMonth.month - 1]} ${currentMonth.year}',
@@ -67,42 +75,47 @@ class MonthlyCalendar extends StatelessWidget {
         IconButton(
           onPressed: onNextMonth,
           icon: const Icon(Icons.chevron_right),
-          style: IconButton.styleFrom(
-            backgroundColor: AppTheme.dividerGray,
-          ),
+          style: IconButton.styleFrom(backgroundColor: AppTheme.dividerGray),
         ),
       ],
     );
   }
 
-  Widget _buildWeekdayHeaders() {
+  Widget _buildWeekdayHeaders(BuildContext context) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Row(
-      children: weekdays.map((day) => Expanded(
-        child: Center(
-          child: Text(
-            day,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.getTextSecondary(context),
+      children: weekdays
+          .map(
+            (day) => Expanded(
+              child: Center(
+                child: Text(
+                  day,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.getTextSecondary(context),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      )).toList(),
+          )
+          .toList(),
     );
   }
 
   Widget _buildCalendarGrid(BuildContext context) {
     final startOfMonth = DateTime(currentMonth.year, currentMonth.month, 1);
     final endOfMonth = DateTime(currentMonth.year, currentMonth.month + 1, 0);
-    final startOfCalendar = startOfMonth.subtract(Duration(days: startOfMonth.weekday - 1));
+    final startOfCalendar = startOfMonth.subtract(
+      Duration(days: startOfMonth.weekday - 1),
+    );
 
     final weeks = <Widget>[];
     var currentWeekStart = startOfCalendar;
 
-    while (currentWeekStart.isBefore(endOfMonth) || currentWeekStart.month == currentMonth.month) {
+    while (currentWeekStart.isBefore(endOfMonth) ||
+        currentWeekStart.month == currentMonth.month) {
       final weekDays = <Widget>[];
 
       for (int i = 0; i < 7; i++) {
@@ -113,7 +126,8 @@ class MonthlyCalendar extends StatelessWidget {
       weeks.add(Row(children: weekDays));
       currentWeekStart = currentWeekStart.add(const Duration(days: 7));
 
-      if (currentWeekStart.isAfter(endOfMonth) && currentWeekStart.month != currentMonth.month) {
+      if (currentWeekStart.isAfter(endOfMonth) &&
+          currentWeekStart.month != currentMonth.month) {
         break;
       }
     }
@@ -138,8 +152,8 @@ class MonthlyCalendar extends StatelessWidget {
             color: isSelected
                 ? AppTheme.primaryGreen
                 : isToday
-                    ? AppTheme.primaryGreen.withValues(alpha: 0.1)
-                    : Colors.transparent,
+                ? AppTheme.primaryGreen.withValues(alpha: 0.1)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: isToday && !isSelected
                 ? Border.all(color: AppTheme.primaryGreen, width: 1.5)
@@ -156,8 +170,10 @@ class MonthlyCalendar extends StatelessWidget {
                     color: isSelected
                         ? Colors.white
                         : isCurrentMonth
-                            ? AppTheme.getTextPrimary(context)
-                            : AppTheme.getTextSecondary(context).withValues(alpha: 0.5),
+                        ? AppTheme.getTextPrimary(context)
+                        : AppTheme.getTextSecondary(
+                            context,
+                          ).withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -194,7 +210,7 @@ class MonthlyCalendar extends StatelessWidget {
 
   bool _isSameDay(DateTime date1, DateTime date2) {
     return date1.year == date2.year &&
-           date1.month == date2.month &&
-           date1.day == date2.day;
+        date1.month == date2.month &&
+        date1.day == date2.day;
   }
 }

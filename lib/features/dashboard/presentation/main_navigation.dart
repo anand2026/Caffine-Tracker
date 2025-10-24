@@ -45,6 +45,9 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    // Watch settings to ensure UI updates when settings change
+    ref.watch(settingsProvider);
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,

@@ -15,7 +15,7 @@ class HistoryInsights {
     required this.drinkTypeBreakdown,
   });
 
-  static HistoryInsights calculate(Map<DateTime, List<Drink>> drinksMap, DateTime startDate, DateTime endDate) {
+  static HistoryInsights calculate(Map<DateTime, List<Drink>> drinksMap, DateTime startDate, DateTime endDate, {int dailyLimit = 400}) {
     if (drinksMap.isEmpty) {
       return const HistoryInsights(
         averageDailyIntake: 0.0,
@@ -35,7 +35,7 @@ class HistoryInsights {
       final dayTotal = entry.value.fold<int>(0, (sum, drink) => sum + (drink.caffeineAmount ?? 0));
       totalCaffeine += dayTotal;
 
-      if (dayTotal > 400) daysExceeded++;
+      if (dayTotal > dailyLimit) daysExceeded++;
 
       for (final drink in entry.value) {
         if (drink.name != null) {
