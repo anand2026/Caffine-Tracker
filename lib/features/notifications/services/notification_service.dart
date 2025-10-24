@@ -2,6 +2,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'dart:async';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -11,6 +13,32 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
 
   Future<void> initialize() async {
+    // Initialize timezone database
+    tz.initializeTimeZones();
+
+    // Set local timezone - use UTC as safe default if local timezone not found
+    try {
+      // Try common timezone names for better local time support
+      final String timeZoneName = DateTime.now().timeZoneName;
+
+      // Common timezone mappings
+      const timezoneMap = {
+        'IST': 'Asia/Kolkata',
+        'PST': 'America/Los_Angeles',
+        'EST': 'America/New_York',
+        'CST': 'America/Chicago',
+        'MST': 'America/Denver',
+        'GMT': 'Europe/London',
+        'CET': 'Europe/Paris',
+      };
+
+      final String locationName = timezoneMap[timeZoneName] ?? 'UTC';
+      tz.setLocalLocation(tz.getLocation(locationName));
+    } catch (e) {
+      // Fallback to UTC if timezone detection fails
+      tz.setLocalLocation(tz.getLocation('UTC'));
+    }
+
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,  // Don't auto-request on iOS
@@ -183,31 +211,177 @@ class NotificationService {
   Future<void> scheduleEveningReminder() async {
     final prefs = await SharedPreferences.getInstance();
     final enableEveningReminder = prefs.getBool('enable_evening_reminder') ?? true;
+    final timeString = prefs.getString('evening_reminder_time') ?? '18:00';
 
-    if (enableEveningReminder) {
-      final now = DateTime.now();
-      if (now.hour >= 18) {
-        await showEveningReminder();
-      }
+    print('[NotificationService] Scheduling evening reminder - enabled: $enableEveningReminder, time: $timeString');
+
+    if (!enableEveningReminder) {
+      await _notifications.cancel(1); // Cancel evening reminder
+      print('[NotificationService] Evening reminder cancelled');
+      return;
     }
+
+    // Parse time string (format: "HH:mm")
+    final timeParts = timeString.split(':');
+    final hour = int.parse(timeParts[0]);
+    final minute = int.parse(timeParts[1]);
+
+    // Get current time
+    final now = tz.TZDateTime.now(tz.local);
+    print('[NotificationService] Current time: $now');
+
+    // Schedule for today or tomorrow depending on current time
+    var scheduledDate = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+
+    // If the scheduled time has already passed today, schedule for tomorrow
+    if (scheduledDate.isBefore(now)) {
+      scheduledDate = scheduledDate.add(const Duration(days: 1));
+      print('[NotificationService] Time already passed, scheduling for tomorrow: $scheduledDate');
+    } else {
+      print('[NotificationService] Scheduling for today: $scheduledDate');
+    }
+
+    const androidDetails = AndroidNotificationDetails(
+      'evening_reminder',
+      'Evening Reminder',
+      channelDescription: 'Evening caffeine intake reminder',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    const iosDetails = DarwinNotificationDetails();
+    const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
+
+    await _notifications.zonedSchedule(
+      1, // Notification ID for evening reminder
+      'Evening Reminder',
+      'Time to review your caffeine intake for today!',
+      scheduledDate,
+      notificationDetails,
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
+    );
+
+    print('[NotificationService] Evening reminder scheduled successfully for: $scheduledDate');
   }
 
   Future<void> scheduleDailySummary() async {
     final prefs = await SharedPreferences.getInstance();
     final enableDailySummary = prefs.getBool('enable_daily_summary') ?? true;
+    final timeString = prefs.getString('daily_summary_time') ?? '21:00';
 
-    if (enableDailySummary) {
-      final now = DateTime.now();
-      if (now.hour >= 21) {
-        final totalMg = prefs.getInt('today_total_caffeine') ?? 0;
-        final limitMg = prefs.getInt('daily_limit_mg') ?? 400;
-        await showDailySummary(totalMg, limitMg);
-      }
+    print('[NotificationService] Scheduling daily summary - enabled: $enableDailySummary, time: $timeString');
+
+    if (!enableDailySummary) {
+      await _notifications.cancel(2); // Cancel daily summary
+      print('[NotificationService] Daily summary cancelled');
+      return;
     }
+
+    // Parse time string (format: "HH:mm")
+    final timeParts = timeString.split(':');
+    final hour = int.parse(timeParts[0]);
+    final minute = int.parse(timeParts[1]);
+
+    // Get current time
+    final now = tz.TZDateTime.now(tz.local);
+    print('[NotificationService] Current time: $now');
+
+    // Schedule for today or tomorrow depending on current time
+    var scheduledDate = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+
+    // If the scheduled time has already passed today, schedule for tomorrow
+    if (scheduledDate.isBefore(now)) {
+      scheduledDate = scheduledDate.add(const Duration(days: 1));
+      print('[NotificationService] Time already passed, scheduling for tomorrow: $scheduledDate');
+    } else {
+      print('[NotificationService] Scheduling for today: $scheduledDate');
+    }
+
+    const androidDetails = AndroidNotificationDetails(
+      'daily_summary',
+      'Daily Summary',
+      channelDescription: 'Daily caffeine intake summary',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    const iosDetails = DarwinNotificationDetails();
+    const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
+
+    await _notifications.zonedSchedule(
+      2, // Notification ID for daily summary
+      'Daily Caffeine Summary',
+      'Check your caffeine intake summary for today!',
+      scheduledDate,
+      notificationDetails,
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
+    );
+
+    print('[NotificationService] Daily summary scheduled successfully for: $scheduledDate');
   }
 
   Future<void> cancelAll() async {
     await _notifications.cancelAll();
+  }
+
+  // Debug method to check pending notifications
+  Future<List<PendingNotificationRequest>> getPendingNotifications() async {
+    return await _notifications.pendingNotificationRequests();
+  }
+
+  // Test notification that fires in 10 seconds
+  Future<void> scheduleTestNotification() async {
+    final now = tz.TZDateTime.now(tz.local);
+    final scheduledDate = now.add(const Duration(seconds: 10));
+
+    print('[NotificationService] Scheduling test notification for: $scheduledDate');
+
+    const androidDetails = AndroidNotificationDetails(
+      'test_scheduled',
+      'Test Scheduled Notifications',
+      channelDescription: 'Test scheduled notifications',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    const iosDetails = DarwinNotificationDetails();
+    const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
+
+    await _notifications.zonedSchedule(
+      999, // Test notification ID
+      'Test Scheduled Notification',
+      'This notification was scheduled and should appear in 10 seconds!',
+      scheduledDate,
+      notificationDetails,
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+    );
+
+    print('[NotificationService] Test notification scheduled successfully');
   }
 
   Future<void> disableNotifications() async {

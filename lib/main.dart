@@ -10,7 +10,25 @@ import 'features/settings/models/settings.dart' as model;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService().initialize();
+
+  // Initialize notification service
+  final notificationService = NotificationService();
+
+  try {
+    print('[main] Initializing notification service...');
+    await notificationService.initialize();
+    print('[main] Notification service initialized successfully');
+
+    // Schedule daily notifications on app start
+    print('[main] Scheduling notifications...');
+    await notificationService.scheduleEveningReminder();
+    await notificationService.scheduleDailySummary();
+    print('[main] Notifications scheduled successfully');
+  } catch (e, stackTrace) {
+    print('[main] ERROR initializing notifications: $e');
+    print('[main] Stack trace: $stackTrace');
+  }
+
   runApp(const ProviderScope(child: CaffeineTrackerApp()));
 }
 

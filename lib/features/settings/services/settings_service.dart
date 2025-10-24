@@ -66,9 +66,13 @@ class SettingsService {
         break;
       case 'eveningReminder':
         await prefs.setBool('enable_evening_reminder', enabled);
+        // Reschedule evening reminder when toggled
+        await NotificationService().scheduleEveningReminder();
         break;
       case 'dailySummary':
         await prefs.setBool('enable_daily_summary', enabled);
+        // Reschedule daily summary when toggled
+        await NotificationService().scheduleDailySummary();
         break;
       case 'appOpenAlert':
         await prefs.setBool('enable_app_open_alert', enabled);
@@ -103,9 +107,13 @@ class SettingsService {
     switch (settingType) {
       case 'eveningReminder':
         await prefs.setString('evening_reminder_time', time);
+        // Reschedule with new time
+        await NotificationService().scheduleEveningReminder();
         break;
       case 'dailySummary':
         await prefs.setString('daily_summary_time', time);
+        // Reschedule with new time
+        await NotificationService().scheduleDailySummary();
         break;
     }
   }

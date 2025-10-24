@@ -626,6 +626,73 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
             child: const Text('🧪 Send Test Notification'),
           ),
         ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () async {
+              await NotificationService().scheduleTestNotification();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Test notification scheduled for 10 seconds from now!'),
+                    duration: Duration(seconds: 3),
+                  ),
+                );
+              }
+            },
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: AppTheme.warningYellow),
+              foregroundColor: AppTheme.warningYellow,
+            ),
+            child: const Text('⏰ Test Scheduled Notification (10s)'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () async {
+              final pending = await NotificationService().getPendingNotifications();
+              if (context.mounted) {
+                showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Pending Notifications'),
+                    content: pending.isEmpty
+                        ? const Text('No pending scheduled notifications')
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: pending.map((notif) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: Text(
+                                  'ID: ${notif.id}\n'
+                                  'Title: ${notif.title}\n'
+                                  'Body: ${notif.body}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+            },
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: AppTheme.primaryTeal),
+              foregroundColor: AppTheme.primaryTeal,
+            ),
+            child: const Text('📋 View Pending Notifications'),
+          ),
+        ),
       ],
     );
   }
