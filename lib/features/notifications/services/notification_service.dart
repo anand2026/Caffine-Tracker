@@ -107,11 +107,11 @@ class NotificationService {
       enableVibration: true,
     );
 
-    // Evening reminder channel
+    // Daily reminder channel
     const eveningReminderChannel = AndroidNotificationChannel(
       'evening_reminder',
-      'Evening Reminder',
-      description: 'Evening caffeine intake reminder',
+      'Daily Reminder',
+      description: 'Daily caffeine reminder notifications',
       importance: Importance.high,
       playSound: true,
       enableVibration: true,
@@ -301,8 +301,8 @@ class NotificationService {
 
     const androidDetails = AndroidNotificationDetails(
       'evening_reminder',
-      'Evening Reminder',
-      channelDescription: 'Evening caffeine reminder notifications',
+      'Daily Reminder',
+      channelDescription: 'Daily caffeine reminder notifications',
       importance: Importance.defaultImportance,
     );
 
@@ -311,8 +311,8 @@ class NotificationService {
 
     await _notifications.show(
       1,
-      'Evening Caffeine Reminder',
-      'Avoid caffeine now for better rest!',
+      'Daily Caffeine Reminder',
+      'Time to review your caffeine intake for today!',
       notificationDetails,
     );
   }
@@ -401,8 +401,8 @@ class NotificationService {
 
     const androidDetails = AndroidNotificationDetails(
       'evening_reminder',
-      'Evening Reminder',
-      channelDescription: 'Evening caffeine intake reminder',
+      'Daily Reminder',
+      channelDescription: 'Daily caffeine reminder notifications',
       importance: Importance.high,
       priority: Priority.high,
       playSound: true,
@@ -414,8 +414,8 @@ class NotificationService {
 
     try {
       await _notifications.zonedSchedule(
-        1, // Notification ID for evening reminder
-        'Evening Reminder',
+        1, // Notification ID for daily reminder
+        'Daily Caffeine Reminder',
         'Time to review your caffeine intake for today!',
         scheduledDate,
         notificationDetails,
@@ -423,9 +423,9 @@ class NotificationService {
         matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
       );
 
-      print('[NotificationService] Evening reminder scheduled successfully for: $scheduledDate');
+      print('[NotificationService] Daily reminder scheduled successfully for: $scheduledDate');
     } catch (e) {
-      print('[NotificationService] Error scheduling evening reminder: $e');
+      print('[NotificationService] Error scheduling daily reminder: $e');
       // Fail silently - app still works without scheduled notifications
     }
   }
@@ -658,12 +658,6 @@ class NotificationService {
   Future<void> onAppResumed() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('last_app_open_time', DateTime.now().millisecondsSinceEpoch);
-
-    // Check if it's during caffeine-sensitive hours
-    final hour = DateTime.now().hour;
-    if (hour >= 18) {
-      await showEveningReminder();
-    }
   }
 
   // ===== SUPPORTIVE FUNCTIONS ==========================================================================================

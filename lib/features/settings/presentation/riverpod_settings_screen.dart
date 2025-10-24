@@ -124,9 +124,9 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
               const SizedBox(height: 24),
               _buildDailyLimitSection(context, ref, settings),
               const SizedBox(height: 32),
-              _buildNotificationsSection(context, ref, settings),
-              const SizedBox(height: 32),
               _buildThemeSection(context, ref, settings),
+              const SizedBox(height: 32),
+              _buildNotificationsSection(context, ref, settings),
               const SizedBox(height: 32),
               _buildDataManagementSection(context, ref),
             ],
@@ -701,78 +701,63 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
   }
 
   Widget _buildThemeSection(BuildContext context, WidgetRef ref, model.Settings settings) {
+    final currentTheme = settings.themeMode ?? model.ThemeMode.auto;
+    final isDarkMode = currentTheme == model.ThemeMode.dark;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            Text(
+              'Theme',
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryGreen,
+              ),
+            ),
             Row(
               children: [
-                const Icon(Icons.palette, color: AppTheme.primaryGreen),
-                const SizedBox(width: 8),
-                Text(
-                  'App Theme',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                Icon(
+                  Icons.wb_sunny,
+                  size: 28,
+                  color: isDarkMode
+                    ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)
+                    : AppTheme.primaryGreen,
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  ),
+                  child: Switch(
+                    value: isDarkMode,
+                    onChanged: (value) {
+                      ref.read(settingsProvider.notifier).updateThemeMode(
+                        value ? model.ThemeMode.dark : model.ThemeMode.light,
+                      );
+                    },
+                    activeThumbColor: AppTheme.primaryGreen,
+                    activeTrackColor: AppTheme.primaryGreen.withValues(alpha: 0.5),
+                    inactiveThumbColor: AppTheme.primaryGreen,
+                    inactiveTrackColor: AppTheme.primaryGreen.withValues(alpha: 0.3),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Icon(
+                  Icons.nightlight_round,
+                  size: 28,
+                  color: isDarkMode
+                    ? AppTheme.primaryGreen
+                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Choose how the app looks and feels',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            _buildThemeOption(
-              context,
-              ref,
-              title: 'Light Mode ☀️',
-              subtitle: 'Clean and bright',
-              value: model.ThemeMode.light,
-              groupValue: settings.themeMode ?? model.ThemeMode.auto,
-              onChanged: (value) => ref.read(settingsProvider.notifier).updateThemeMode(value!),
-            ),
-            _buildThemeOption(
-              context,
-              ref,
-              title: 'Dark Mode 🌙',
-              subtitle: 'Minimal and battery-friendly',
-              value: model.ThemeMode.dark,
-              groupValue: settings.themeMode ?? model.ThemeMode.auto,
-              onChanged: (value) => ref.read(settingsProvider.notifier).updateThemeMode(value!),
-            ),
-            _buildThemeOption(
-              context,
-              ref,
-              title: 'Auto Mode 🌓',
-              subtitle: 'Matches system theme',
-              value: model.ThemeMode.auto,
-              groupValue: settings.themeMode ?? model.ThemeMode.auto,
-              onChanged: (value) => ref.read(settingsProvider.notifier).updateThemeMode(value!),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildThemeOption(
-    BuildContext context,
-    WidgetRef ref, {
-    required String title,
-    required String subtitle,
-    required model.ThemeMode value,
-    required model.ThemeMode groupValue,
-    required ValueChanged<model.ThemeMode?> onChanged,
-  }) {
-    return RadioListTile<model.ThemeMode>(
-      title: Text(title),
-      subtitle: Text(subtitle),
-      value: value,
-      groupValue: groupValue,
-      onChanged: onChanged,
-      activeColor: AppTheme.primaryGreen,
-      contentPadding: EdgeInsets.zero,
     );
   }
 
