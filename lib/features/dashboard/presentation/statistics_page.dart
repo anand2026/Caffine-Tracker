@@ -388,9 +388,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
   List<ChartData> _getWeeklyData(List<Drink> allDrinks) {
     final weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final now = DateTime.now();
-    final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+    final startOfWeek = now.subtract(Duration(days: 6));
 
     final weeklyData = <int>[];
+    final labels = <String>[];
 
     for (int i = 0; i < 7; i++) {
       final date = startOfWeek.add(Duration(days: i));
@@ -403,10 +404,11 @@ class _StatisticsPageState extends State<StatisticsPage> {
       }).fold(0, (sum, drink) => sum + (drink.caffeineAmount ?? 0));
 
       weeklyData.add(dayTotal);
+      labels.add(weekDays[(date.weekday - 1) % 7]);
     }
 
     return List.generate(7, (index) =>
-      ChartData(weekDays[index], weeklyData[index])
+      ChartData(labels[index], weeklyData[index])
     );
   }
 
