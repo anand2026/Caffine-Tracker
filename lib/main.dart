@@ -26,11 +26,10 @@ void main() async {
       // The permission request will be handled by the UI when user enables notifications
     }
 
-    // Schedule daily notifications on app start
-    print('[main] Scheduling notifications...');
+    // Schedule daily reminder on app start
+    print('[main] Scheduling daily reminder...');
     await notificationService.scheduleEveningReminder();
-    await notificationService.scheduleDailySummary();
-    print('[main] Notifications scheduled successfully');
+    print('[main] Daily reminder scheduled successfully');
   } catch (e, stackTrace) {
     print('[main] ERROR initializing notifications: $e');
     print('[main] Stack trace: $stackTrace');

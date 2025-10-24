@@ -318,38 +318,8 @@ class NotificationService {
   }
 
   Future<void> showDailySummary(int totalMg, int limitMg) async {
-    final prefs = await SharedPreferences.getInstance();
-    final enableDailySummary = prefs.getBool('enable_daily_summary') ?? true;
-
-    if (!enableDailySummary) return;
-
-    final percentage = (totalMg / limitMg * 100).round();
-    String message;
-
-    if (percentage <= 60) {
-      message = 'Today\'s total: $totalMg mg — Great job staying balanced!';
-    } else if (percentage <= 90) {
-      message = 'Today\'s total: $totalMg mg — Good moderation today!';
-    } else {
-      message = 'Today\'s total: $totalMg mg — Consider reducing intake tomorrow.';
-    }
-
-    const androidDetails = AndroidNotificationDetails(
-      'daily_summary',
-      'Daily Summary',
-      channelDescription: 'Daily caffeine intake summary notifications',
-      importance: Importance.defaultImportance,
-    );
-
-    const iosDetails = DarwinNotificationDetails();
-    const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
-
-    await _notifications.show(
-      2,
-      'Daily Caffeine Summary',
-      message,
-      notificationDetails,
-    );
+    // Daily summary is disabled - do nothing
+    return;
   }
 
   Future<void> scheduleEveningReminder() async {
@@ -431,81 +401,10 @@ class NotificationService {
   }
 
   Future<void> scheduleDailySummary() async {
-    final prefs = await SharedPreferences.getInstance();
-    final enableDailySummary = prefs.getBool('enable_daily_summary') ?? true;
-    final timeString = prefs.getString('daily_summary_time') ?? '21:00';
-
-    print('[NotificationService] Scheduling daily summary - enabled: $enableDailySummary, time: $timeString');
-
-    if (!enableDailySummary) {
-      await _notifications.cancel(2); // Cancel daily summary
-      print('[NotificationService] Daily summary cancelled');
-      return;
-    }
-
-    // Check if we can schedule exact alarms (Android 14+ requirement)
-    final canSchedule = await canScheduleExactAlarms();
-    if (!canSchedule) {
-      print('[NotificationService] WARNING: Cannot schedule exact alarms. Permission may be denied on Android 14+');
-      // Still attempt to schedule - it will fail gracefully or use inexact timing
-    }
-
-    // Parse time string (format: "HH:mm")
-    final timeParts = timeString.split(':');
-    final hour = int.parse(timeParts[0]);
-    final minute = int.parse(timeParts[1]);
-
-    // Get current time
-    final now = tz.TZDateTime.now(tz.local);
-    print('[NotificationService] Current time: $now');
-
-    // Schedule for today or tomorrow depending on current time
-    var scheduledDate = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      hour,
-      minute,
-    );
-
-    // If the scheduled time has already passed today, schedule for tomorrow
-    if (scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-      print('[NotificationService] Time already passed, scheduling for tomorrow: $scheduledDate');
-    } else {
-      print('[NotificationService] Scheduling for today: $scheduledDate');
-    }
-
-    const androidDetails = AndroidNotificationDetails(
-      'daily_summary',
-      'Daily Summary',
-      channelDescription: 'Daily caffeine intake summary',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    const iosDetails = DarwinNotificationDetails();
-    const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
-
-    try {
-      await _notifications.zonedSchedule(
-        2, // Notification ID for daily summary
-        'Daily Caffeine Summary',
-        'Check your caffeine intake summary for today!',
-        scheduledDate,
-        notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time, // Repeat daily at same time
-      );
-
-      print('[NotificationService] Daily summary scheduled successfully for: $scheduledDate');
-    } catch (e) {
-      print('[NotificationService] Error scheduling daily summary: $e');
-      // Fail silently - app still works without scheduled notifications
-    }
+    // Daily summary is disabled - always cancel it
+    print('[NotificationService] Daily summary scheduling disabled');
+    await _notifications.cancel(2);
+    print('[NotificationService] Daily summary cancelled');
   }
 
   Future<void> cancelAll() async {
