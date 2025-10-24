@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -597,102 +598,104 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
               child: const Text('Open Settings to Grant Permission'),
             ),
           ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () async {
-              try {
-                await ref.read(settingsProvider.notifier).showTestNotification();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Test notification sent!'),
-                    backgroundColor: AppTheme.safeGreen,
-                  ),
-                );
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to send test notification: $e'),
-                    backgroundColor: AppTheme.dangerRed,
-                  ),
-                );
-              }
-            },
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.primaryGreen),
-              foregroundColor: AppTheme.primaryGreen,
+        if (kDebugMode) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () async {
+                try {
+                  await ref.read(settingsProvider.notifier).showTestNotification();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Test notification sent!'),
+                      backgroundColor: AppTheme.safeGreen,
+                    ),
+                  );
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to send test notification: $e'),
+                      backgroundColor: AppTheme.dangerRed,
+                    ),
+                  );
+                }
+              },
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppTheme.primaryGreen),
+                foregroundColor: AppTheme.primaryGreen,
+              ),
+              child: const Text('🧪 Send Test Notification'),
             ),
-            child: const Text('🧪 Send Test Notification'),
           ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () async {
-              await NotificationService().scheduleTestNotification();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Test notification scheduled for 10 seconds from now!'),
-                    duration: Duration(seconds: 3),
-                  ),
-                );
-              }
-            },
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.warningYellow),
-              foregroundColor: AppTheme.warningYellow,
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () async {
+                await NotificationService().scheduleTestNotification();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Test notification scheduled for 10 seconds from now!'),
+                      duration: Duration(seconds: 3),
+                    ),
+                  );
+                }
+              },
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppTheme.warningYellow),
+                foregroundColor: AppTheme.warningYellow,
+              ),
+              child: const Text('⏰ Test Scheduled Notification (10s)'),
             ),
-            child: const Text('⏰ Test Scheduled Notification (10s)'),
           ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () async {
-              final pending = await NotificationService().getPendingNotifications();
-              if (context.mounted) {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Pending Notifications'),
-                    content: pending.isEmpty
-                        ? const Text('No pending scheduled notifications')
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: pending.map((notif) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: Text(
-                                  'ID: ${notif.id}\n'
-                                  'Title: ${notif.title}\n'
-                                  'Body: ${notif.body}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Close'),
-                      ),
-                    ],
-                  ),
-                );
-              }
-            },
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.primaryTeal),
-              foregroundColor: AppTheme.primaryTeal,
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () async {
+                final pending = await NotificationService().getPendingNotifications();
+                if (context.mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Pending Notifications'),
+                      content: pending.isEmpty
+                          ? const Text('No pending scheduled notifications')
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: pending.map((notif) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  child: Text(
+                                    'ID: ${notif.id}\n'
+                                    'Title: ${notif.title}\n'
+                                    'Body: ${notif.body}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+              },
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppTheme.primaryTeal),
+                foregroundColor: AppTheme.primaryTeal,
+              ),
+              child: const Text('📋 View Pending Notifications'),
             ),
-            child: const Text('📋 View Pending Notifications'),
           ),
-        ),
+        ],
       ],
     );
   }
