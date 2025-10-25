@@ -19,7 +19,7 @@ class HistoryPage extends StatefulWidget {
   State<HistoryPage> createState() => _HistoryPageState();
 }
 
-class _HistoryPageState extends State<HistoryPage> {
+class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
   late HistoryService _historyService;
   DateTime _selectedMonth = DateTime.now();
   DateTime? _selectedDate;
@@ -32,20 +32,36 @@ class _HistoryPageState extends State<HistoryPage> {
     _historyService = HistoryService(widget.dashboardService);
     _selectedDate = DateTime.now();
     _loadDailyLimit();
+    WidgetsBinding.instance.addObserver(this);
   }
 
-  Future<void> _loadDailyLimit() async {
-    final settingsService = SettingsService();
-    final settings = await settingsService.getSettings();
-    setState(() {
-      _dailyLimit = settings.dailyLimitMg ?? 400;
-    });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadDailyLimit();
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _loadDailyLimit();
+  }
+
+  Future<void> _loadDailyLimit() async {
+    final settingsService = SettingsService();
+    final settings = await settingsService.getSettings();
+    if (mounted) {
+      setState(() {
+        _dailyLimit = settings.dailyLimitMg ?? 400;
+      });
+    }
   }
 
   @override
