@@ -28,6 +28,7 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
   DateTime _selectedTime = DateTime.now();
   bool _isCustom = false;
   String _customEmoji = '☕';
+  bool _saveAsTemplate = true;
 
   final List<String> _emojiOptions = ['☕', '🍵', '⚡', '🥤', '🧊', '🫖', '🥛', '🍫', '🥃', '🍺', '🍷', '🧃'];
 
@@ -275,15 +276,26 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
               Row(
                 children: [
                   Checkbox(
-                    value: true,
-                    onChanged: null,
+                    value: _saveAsTemplate,
+                    onChanged: (value) {
+                      setState(() {
+                        _saveAsTemplate = value ?? true;
+                      });
+                    },
                     activeColor: AppTheme.primaryGreen,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Save as template for future use',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _saveAsTemplate = !_saveAsTemplate;
+                        });
+                      },
+                      child: Text(
+                        'Save as template for future use',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                     ),
                   ),
                 ],
@@ -505,13 +517,24 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
       _selectedCategory = template.category;
       _selectedDrinkName = template.name;
       _isCustom = template.category == 'Custom';
-      _updateCaffeineAmount();
+
+      if (_isCustom) {
+        // Pre-fill custom drink fields with saved template values
+        _customNameController.text = template.name;
+        _customEmoji = template.emoji;
+        _caffeineController.text = template.defaultCaffeine.toString();
+      } else {
+        _updateCaffeineAmount();
+      }
     });
   }
 
   void _updateCaffeineAmount() {
     if (_isCustom) {
-      _caffeineController.text = '';
+      // Don't clear caffeine if it's already set from a saved template
+      if (_caffeineController.text.isEmpty) {
+        _caffeineController.text = '';
+      }
       return;
     }
 
@@ -567,7 +590,9 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
           defaultCaffeine: caffeineAmount,
           category: 'Custom',
         );
-        DrinkDatabase.addCustomTemplate(template);
+        if (_saveAsTemplate) {
+          await DrinkDatabase.addCustomTemplate(template);
+        }
       } else {
         template = DrinkDatabase.findByName(drinkName);
       }
@@ -582,9 +607,11 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
 
       await widget.dashboardService.addDrink(drink);
 
-      final message = _isCustom
-          ? '✅ Custom drink saved and added!'
-          : '✅ Drink added successfully';
+      final message = _isCustom && _saveAsTemplate
+          ? '✅ Custom drink saved as template and added!'
+          : _isCustom
+              ? '✅ Custom drink added!'
+              : '✅ Drink added successfully';
 
       if (mounted) {
         // Navigate back to home page

@@ -86,13 +86,8 @@ class _EditDrinkDialogState extends State<EditDrinkDialog> {
         const SizedBox(height: 8),
         TextField(
           controller: _nameController,
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             hintText: 'Enter drink name',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            filled: true,
-            fillColor: AppTheme.backgroundWhite,
           ),
         ),
       ],
@@ -114,13 +109,8 @@ class _EditDrinkDialogState extends State<EditDrinkDialog> {
           controller: _caffeineController,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             hintText: 'Enter caffeine amount',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            filled: true,
-            fillColor: AppTheme.backgroundWhite,
           ),
         ),
       ],
@@ -128,6 +118,7 @@ class _EditDrinkDialogState extends State<EditDrinkDialog> {
   }
 
   Widget _buildEmojiSelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -150,9 +141,11 @@ class _EditDrinkDialogState extends State<EditDrinkDialog> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppTheme.primaryGreen.withValues(alpha: 0.2)
-                      : AppTheme.backgroundWhite,
+                      : (isDark ? AppTheme.cardDark : AppTheme.backgroundWhite),
                   border: Border.all(
-                    color: isSelected ? AppTheme.primaryGreen : AppTheme.dividerGray,
+                    color: isSelected
+                        ? AppTheme.primaryGreen
+                        : (isDark ? AppTheme.dividerDark : AppTheme.dividerGray),
                     width: 2,
                   ),
                   borderRadius: BorderRadius.circular(12),
@@ -172,6 +165,7 @@ class _EditDrinkDialogState extends State<EditDrinkDialog> {
   }
 
   Widget _buildTimeSelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -187,13 +181,18 @@ class _EditDrinkDialogState extends State<EditDrinkDialog> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              border: Border.all(color: AppTheme.dividerGray),
+              border: Border.all(
+                color: isDark ? AppTheme.dividerDark : AppTheme.dividerGray,
+              ),
               borderRadius: BorderRadius.circular(12),
-              color: AppTheme.backgroundWhite,
+              color: isDark ? const Color(0xFF2A2A2A) : AppTheme.backgroundWhite,
             ),
             child: Row(
               children: [
-                const Icon(Icons.access_time),
+                Icon(
+                  Icons.access_time,
+                  color: AppTheme.getTextPrimary(context),
+                ),
                 const SizedBox(width: 12),
                 Text(
                   '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}',

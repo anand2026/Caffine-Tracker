@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
 class DrinkTemplate {
   final String name;
   final String emoji;
@@ -10,10 +13,30 @@ class DrinkTemplate {
     required this.defaultCaffeine,
     required this.category,
   });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'emoji': emoji,
+      'defaultCaffeine': defaultCaffeine,
+      'category': category,
+    };
+  }
+
+  factory DrinkTemplate.fromJson(Map<String, dynamic> json) {
+    return DrinkTemplate(
+      name: json['name'] as String,
+      emoji: json['emoji'] as String,
+      defaultCaffeine: json['defaultCaffeine'] as int,
+      category: json['category'] as String,
+    );
+  }
 }
 
 class DrinkDatabase {
   static final List<DrinkTemplate> _customTemplates = [];
+  static const String _customTemplatesKey = 'custom_drink_templates';
+  static bool _isInitialized = false;
 
   static const List<DrinkTemplate> templates = [
     DrinkTemplate(
@@ -152,20 +175,56 @@ class DrinkDatabase {
     }
   }
 
-  static void addCustomTemplate(DrinkTemplate template) {
+  static Future<void> initialize() async {
+    if (_isInitialized) return;
+    await _loadCustomTemplates();
+    _isInitialized = true;
+  }
+
+  static Future<void> _loadCustomTemplates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final String? templatesJson = prefs.getString(_customTemplatesKey);
+
+      if (templatesJson != null) {
+        final List<dynamic> decoded = jsonDecode(templatesJson);
+        _customTemplates.clear();
+        _customTemplates.addAll(
+          decoded.map((json) => DrinkTemplate.fromJson(json)).toList(),
+        );
+      }
+    } catch (e) {
+      // Ignore errors, just start with empty list
+    }
+  }
+
+  static Future<void> _saveCustomTemplates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final List<Map<String, dynamic>> jsonList =
+          _customTemplates.map((template) => template.toJson()).toList();
+      await prefs.setString(_customTemplatesKey, jsonEncode(jsonList));
+    } catch (e) {
+      // Ignore save errors
+    }
+  }
+
+  static Future<void> addCustomTemplate(DrinkTemplate template) async {
     final existingIndex = _customTemplates.indexWhere((t) => t.name == template.name);
     if (existingIndex != -1) {
       _customTemplates[existingIndex] = template;
     } else {
       _customTemplates.add(template);
     }
+    await _saveCustomTemplates();
   }
 
   static List<DrinkTemplate> getCustomTemplates() {
     return List.from(_customTemplates);
   }
 
-  static void removeCustomTemplate(String name) {
+  static Future<void> removeCustomTemplate(String name) async {
     _customTemplates.removeWhere((template) => template.name == name);
+    await _saveCustomTemplates();
   }
 }

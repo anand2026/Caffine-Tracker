@@ -4,12 +4,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_settings/app_settings.dart';
 import 'app/theme.dart';
 import 'features/dashboard/presentation/main_navigation.dart';
+import 'features/dashboard/models/drink_database.dart';
 import 'features/notifications/services/notification_service.dart';
 import 'features/settings/providers/settings_provider.dart';
 import 'features/settings/models/settings.dart' as model;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize drink database
+  await DrinkDatabase.initialize();
 
   // Initialize notification service
   final notificationService = NotificationService();
