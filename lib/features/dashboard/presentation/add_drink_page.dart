@@ -27,7 +27,7 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
   String? _selectedDrinkName;
   DateTime _selectedTime = DateTime.now();
   bool _isCustom = false;
-  String _customEmoji = '☕';
+  String? _customEmoji;
   bool _saveAsTemplate = true;
 
   final List<String> _emojiOptions = ['☕', '🍵', '⚡', '🥤', '🧊', '🫖', '🥛', '🍫', '🥃', '🍺', '🍷', '🧃'];
@@ -199,6 +199,11 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
                     _selectedCategory = value;
                     _selectedDrinkName = null;
                     _isCustom = value == 'Custom';
+                    if (_isCustom) {
+                      // Clear emoji selection when manually selecting Custom
+                      _customEmoji = null;
+                      _customNameController.clear();
+                    }
                     _updateCaffeineAmount();
                   });
                 }
@@ -216,7 +221,8 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
                 );
               }).toList(),
             ),
-            if (_isCustom) ...[
+            if (_isCustom && _selectedDrinkName == null) ...[
+              // Only show custom input fields when creating a NEW custom drink
               const SizedBox(height: 12),
               TextFormField(
                 controller: _customNameController,
@@ -228,12 +234,24 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
                   filled: true,
                 ),
                 validator: (value) {
-                  if (_isCustom && (value == null || value.isEmpty)) {
+                  if (_isCustom && _selectedDrinkName == null && (value == null || value.isEmpty)) {
                     return 'Please enter a drink name';
+                  }
+                  if (_isCustom && _selectedDrinkName == null && _customEmoji == null) {
+                    return null; // Will show icon error separately
                   }
                   return null;
                 },
               ),
+              if (_customEmoji == null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Please select an icon',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.red,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Text(
                 'Select Icon',
@@ -246,7 +264,7 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: _emojiOptions.map((emoji) {
-                  final isSelected = emoji == _customEmoji;
+                  final isSelected = _customEmoji == emoji;
                   return GestureDetector(
                     onTap: () => setState(() => _customEmoji = emoji),
                     child: Container(
@@ -300,7 +318,8 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
                   ),
                 ],
               ),
-            ] else ...[
+            ] else if (!_isCustom || (_isCustom && DrinkDatabase.getCustomTemplates().isNotEmpty)) ...[
+              // Show dropdown for non-custom OR when custom has saved templates
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _selectedDrinkName != null &&
@@ -574,8 +593,27 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
   Future<void> _saveDrink() async {
     if (!_formKey.currentState!.validate()) return;
 
+    // Additional validation for NEW custom drinks only
+    if (_isCustom && _selectedDrinkName == null && _customEmoji == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.error, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text('Please select an icon for your custom drink'),
+            ],
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    }
+
     try {
-      final drinkName = _isCustom
+      final drinkName = _isCustom && _selectedDrinkName == null
           ? _customNameController.text.trim()
           : (_selectedDrinkName ?? _selectedCategory);
 
@@ -583,10 +621,11 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
 
       DrinkTemplate? template;
 
-      if (_isCustom) {
+      if (_isCustom && _selectedDrinkName == null) {
+        // Creating a NEW custom drink
         template = DrinkTemplate(
           name: drinkName,
-          emoji: _customEmoji,
+          emoji: _customEmoji!,
           defaultCaffeine: caffeineAmount,
           category: 'Custom',
         );
@@ -594,6 +633,7 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
           await DrinkDatabase.addCustomTemplate(template);
         }
       } else {
+        // Using existing template (either regular or saved custom)
         template = DrinkDatabase.findByName(drinkName);
       }
 
@@ -601,7 +641,7 @@ class _AddDrinkPageState extends State<AddDrinkPage> {
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         name: drinkName,
         caffeineAmount: caffeineAmount,
-        emoji: template?.emoji ?? _customEmoji,
+        emoji: template?.emoji ?? _customEmoji ?? '☕',
         timestamp: _selectedTime,
       );
 
