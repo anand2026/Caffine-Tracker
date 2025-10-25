@@ -48,6 +48,10 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
     // Watch settings to ensure UI updates when settings change
     ref.watch(settingsProvider);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final backgroundColor = isDark ? AppTheme.cardDark : AppTheme.cardWhite;
+    final unselectedColor = isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondary;
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -60,10 +64,12 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: backgroundColor,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: isDark
+                ? Colors.black.withValues(alpha: 0.3)
+                : Colors.black.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, -2),
             ),
@@ -73,9 +79,9 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
         type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
+        backgroundColor: backgroundColor,
         selectedItemColor: AppTheme.primaryGreen,
-        unselectedItemColor: Colors.grey,
+        unselectedItemColor: unselectedColor,
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 12,
