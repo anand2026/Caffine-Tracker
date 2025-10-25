@@ -19,12 +19,16 @@ class HistoryPage extends StatefulWidget {
   State<HistoryPage> createState() => _HistoryPageState();
 }
 
-class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
+class _HistoryPageState extends State<HistoryPage> with AutomaticKeepAliveClientMixin {
   late HistoryService _historyService;
   DateTime _selectedMonth = DateTime.now();
   DateTime? _selectedDate;
   String _selectedCategory = 'All';
   int _dailyLimit = 400;
+  int? _lastLoadedLimit;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -32,40 +36,26 @@ class _HistoryPageState extends State<HistoryPage> with WidgetsBindingObserver {
     _historyService = HistoryService(widget.dashboardService);
     _selectedDate = DateTime.now();
     _loadDailyLimit();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _loadDailyLimit();
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadDailyLimit();
   }
 
   Future<void> _loadDailyLimit() async {
     final settingsService = SettingsService();
     final settings = await settingsService.getSettings();
-    if (mounted) {
+    final newLimit = settings.dailyLimitMg ?? 400;
+
+    if (mounted && newLimit != _lastLoadedLimit) {
       setState(() {
-        _dailyLimit = settings.dailyLimitMg ?? 400;
+        _dailyLimit = newLimit;
+        _lastLoadedLimit = newLimit;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    _loadDailyLimit();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('History'),
