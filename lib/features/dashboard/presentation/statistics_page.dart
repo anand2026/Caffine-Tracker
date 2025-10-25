@@ -358,7 +358,15 @@ class _StatisticsPageState extends State<StatisticsPage> {
   List<ChartData> _getChartData(List<Drink> allDrinks) {
     switch (_selectedTimeframe) {
       case StatsTimeframe.daily:
-        return _getDailyData(allDrinks);
+        final todaysDrinks = allDrinks.where((drink) {
+          if (drink.timestamp == null) return false;
+          final today = DateTime.now();
+          final drinkDate = drink.timestamp!;
+          return drinkDate.year == today.year &&
+                 drinkDate.month == today.month &&
+                 drinkDate.day == today.day;
+        }).toList();
+        return _getDailyData(todaysDrinks);
       case StatsTimeframe.weekly:
         return _getWeeklyData(allDrinks);
       case StatsTimeframe.monthly:
@@ -367,21 +375,35 @@ class _StatisticsPageState extends State<StatisticsPage> {
   }
 
   List<ChartData> _getDailyData(List<Drink> drinks) {
-    final hourlyData = <int, int>{};
+    int lateNight = 0;
+    int morning = 0;
+    int noon = 0;
+    int afternoon = 0;
+    int evening = 0;
 
     for (final drink in drinks) {
       if (drink.timestamp != null && drink.caffeineAmount != null) {
         final hour = drink.timestamp!.hour;
-        final hourRange = (hour ~/ 4) * 4;
-        hourlyData[hourRange] = (hourlyData[hourRange] ?? 0) + drink.caffeineAmount!;
+        if (hour >= 22 || hour < 6) {
+          lateNight += drink.caffeineAmount!;
+        } else if (hour >= 6 && hour < 10) {
+          morning += drink.caffeineAmount!;
+        } else if (hour >= 10 && hour < 14) {
+          noon += drink.caffeineAmount!;
+        } else if (hour >= 14 && hour < 18) {
+          afternoon += drink.caffeineAmount!;
+        } else {
+          evening += drink.caffeineAmount!;
+        }
       }
     }
 
     return [
-      ChartData('6-10', hourlyData[8] ?? 0),
-      ChartData('10-14', hourlyData[12] ?? 0),
-      ChartData('14-18', hourlyData[16] ?? 0),
-      ChartData('18-22', hourlyData[20] ?? 0),
+      ChartData('22-6', lateNight),
+      ChartData('6-10', morning),
+      ChartData('10-14', noon),
+      ChartData('14-18', afternoon),
+      ChartData('18-22', evening),
     ];
   }
 
@@ -532,7 +554,11 @@ class _StatisticsPageState extends State<StatisticsPage> {
 
   int _calculateEveningIntake(List<Drink> drinks) {
     return drinks
-        .where((drink) => drink.timestamp != null && drink.timestamp!.hour >= 18)
+        .where((drink) {
+          if (drink.timestamp == null) return false;
+          final hour = drink.timestamp!.hour;
+          return hour >= 18 || hour < 6;
+        })
         .fold<int>(0, (sum, drink) => sum + (drink.caffeineAmount ?? 0));
   }
 
