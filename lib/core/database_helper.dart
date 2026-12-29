@@ -5,13 +5,23 @@ import '../features/settings/models/settings.dart';
 
 class DatabaseHelper {
   static Database? _database;
+  static Future<Database>? _opening;
   static const String _databaseName = 'caffeine_tracker.db';
   static const int _databaseVersion = 5;
 
   static Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    return _opening ??= _openAndCache();
+  }
+
+  static Future<Database> _openAndCache() async {
+    try {
+      final db = await _initDatabase();
+      _database = db;
+      return db;
+    } finally {
+      _opening = null;
+    }
   }
 
   static Future<Database> _initDatabase() async {
@@ -48,7 +58,8 @@ class DatabaseHelper {
   }
 
   static Future<void> close() async {
-    final db = _database;
+    final pending = _opening;
+    final db = _database ?? (pending == null ? null : await pending);
     if (db != null) {
       await db.close();
       _database = null;
