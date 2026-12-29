@@ -51,6 +51,7 @@ class CaffeineTrackerApp extends ConsumerStatefulWidget {
 
 class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with WidgetsBindingObserver {
   final NotificationService _notificationService = NotificationService();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _hasCheckedPermission = false;
   bool _isPermissionDialogShowing = false;
   Function()? _updateDialogState;
@@ -83,10 +84,12 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
   }
 
   void _showNotificationPermissionDialog() {
+    final dialogContext = _navigatorKey.currentContext;
+    if (!mounted || dialogContext == null || !dialogContext.mounted || _isPermissionDialogShowing) return;
     _isPermissionDialogShowing = true;
 
     showDialog(
-      context: context,
+      context: dialogContext,
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
@@ -159,8 +162,9 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
         final isGranted = await _notificationService.checkAndUpdatePermissionStatus();
         if (isGranted) {
           // Permission was granted, close the dialog
-          if (mounted && Navigator.canPop(context)) {
-            Navigator.of(context).pop();
+          final navigator = _navigatorKey.currentState;
+          if (mounted && _isPermissionDialogShowing && navigator != null && navigator.canPop()) {
+            navigator.pop();
             _isPermissionDialogShowing = false;
 
             // Mark as requested and granted
@@ -177,7 +181,7 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
           }
         } else {
           // Update the dialog state
-          _updateDialogState!();
+          if (mounted) _updateDialogState?.call();
         }
       }
     }
@@ -188,6 +192,7 @@ class _CaffeineTrackerAppState extends ConsumerState<CaffeineTrackerApp> with Wi
     final themeMode = ref.watch(themeProvider);
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Caffeine Tracker',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
