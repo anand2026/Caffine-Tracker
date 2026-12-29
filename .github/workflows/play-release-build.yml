@@ -55,8 +55,8 @@ jobs:
           p.write_text(s.replace('AndroidScheduleMode.exactAllowWhileIdle', '(await canScheduleExactAlarms()) ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle'))
           p = Path('test/widget_test.dart')
           s = p.read_text()
-          s = "import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\n" + s
-          s = s.replace('void main() {', "void main() {\n  setUp(() => SharedPreferences.setMockInitialValues({'notification_permission_requested': true, 'notification_permission_granted': false}));")
+          s = "import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\nimport 'package:sqflite_common_ffi/sqflite_ffi.dart';\n" + s
+          s = s.replace('void main() {', "void main() {\n  setUpAll(() { sqfliteFfiInit(); databaseFactory = databaseFactoryFfi; });\n  setUp(() => SharedPreferences.setMockInitialValues({'notification_permission_requested': true, 'notification_permission_granted': false}));")
           assert 'const CaffeineTrackerApp()' in s
           s = s.replace('const CaffeineTrackerApp()', 'const ProviderScope(child: CaffeineTrackerApp())')
           p.write_text(s)
@@ -73,4 +73,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Run Flutter tests
-        run: flutter test
+        run: |
+          flutter pub add --dev sqflite_common_ffi:2.3.6
+          flutter test
