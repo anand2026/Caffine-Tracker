@@ -30,6 +30,7 @@ jobs:
           "$sdkmanager_path" 'platforms;android-36' 'build-tools;36.0.0'
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path('android/app/build.gradle.kts')
           s = p.read_text()
           changes = {
@@ -41,6 +42,23 @@ jobs:
           for old, new in changes.items():
               assert s.count(old) == 1, 'Unexpected configuration: ' + old
               s = s.replace(old, new)
+          p.write_text(s)
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s, n = re.subn(r'(?m)^\s*<uses-permission\s+android:name="android.permission.USE_EXACT_ALARM"[^>]*/>\s*', '\n', s)
+          assert n == 1, 'Unexpected exact alarm permission configuration'
+          s = s.replace('android:label="Caffine Tracker"', 'android:label="Caffeine Tracker"')
+          p.write_text(s)
+          p = Path('lib/features/notifications/services/notification_service.dart')
+          s = p.read_text()
+          assert 'AndroidScheduleMode.exactAllowWhileIdle' in s
+          p.write_text(s.replace('AndroidScheduleMode.exactAllowWhileIdle', '(await canScheduleExactAlarms()) ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle'))
+          p = Path('test/widget_test.dart')
+          s = p.read_text()
+          s = "import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\n" + s
+          s = s.replace('void main() {', "void main() {\n  setUp(() => SharedPreferences.setMockInitialValues({'notification_permission_requested': true, 'notification_permission_granted': false}));")
+          assert 'const CaffeineTrackerApp()' in s
+          s = s.replace('const CaffeineTrackerApp()', 'const ProviderScope(child: CaffeineTrackerApp())')
           p.write_text(s)
           PY
       - name: Build unsigned Android App Bundle
