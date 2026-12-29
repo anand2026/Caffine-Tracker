@@ -1,0 +1,55 @@
+name: Play release candidate (unsigned)
+on:
+  push:
+    branches: [play-release-prep]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Flutter stable
+        run: |
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Prepare Android SDK and release package
+        run: |
+          flutter --version
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/build.gradle.kts')
+          s = p.read_text()
+          changes = {
+              'applicationId = "com.example.caffeine_tracker"': 'applicationId = "com.morphravan.caffeinetracker"',
+              'targetSdk = flutter.targetSdkVersion': 'targetSdk = 36',
+              'compileSdk = flutter.compileSdkVersion': 'compileSdk = maxOf(36, flutter.compileSdkVersion)',
+              'signingConfig = signingConfigs.getByName("debug")': '// Release bundle is intentionally unsigned; sign with the owner upload key.'
+          }
+          for old, new in changes.items():
+              assert s.count(old) == 1, 'Unexpected configuration: ' + old
+              s = s.replace(old, new)
+          p.write_text(s)
+          PY
+      - name: Build unsigned Android App Bundle
+        run: |
+          flutter pub get
+          flutter build appbundle --release
+      - name: Save unsigned release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: caffeine-tracker-unsigned-aab
+          path: build/app/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run Flutter tests
+        run: flutter test
