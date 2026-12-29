@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,8 +20,8 @@ class RiverpodSettingsScreen extends ConsumerStatefulWidget {
 
 class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen> with WidgetsBindingObserver {
   final NotificationService _notificationService = NotificationService();
-  Timer? _permissionCheckTimer;
-  bool _lastKnownPermissionStatus = false;
+  bool? _lastKnownPermissionStatus;
+  bool _permissionCheckInProgress = false;
 
   // Local state for smooth slider updates - only saves to DB when dragging ends
   int? _localDailyLimit;
@@ -31,58 +30,41 @@ class _RiverpodSettingsScreenState extends ConsumerState<RiverpodSettingsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initializePermissionStatus();
-    _startPermissionMonitoring();
-  }
-
-  Future<void> _initializePermissionStatus() async {
-    _lastKnownPermissionStatus = await _notificationService.isNotificationPermissionGranted();
-    print('[SettingsScreen] Initial permission status: $_lastKnownPermissionStatus');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkPermissionStatus();
+    });
   }
 
   @override
   void dispose() {
-    _stopPermissionMonitoring();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  void _startPermissionMonitoring() {
-    print('[SettingsScreen] Starting permission monitoring...');
-    // Check permission status every 500ms for instant UI updates
-    _permissionCheckTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
-      _checkPermissionStatus();
-    });
-  }
-
+  // Check once on launch and when returning from Android settings. Continuous
+  // polling can start overlapping SQLite writes and keep the UI busy.
   Future<void> _checkPermissionStatus({bool forceUpdate = false}) async {
-    final currentStatus = await _notificationService.checkAndUpdatePermissionStatus();
-    if (currentStatus != _lastKnownPermissionStatus || forceUpdate) {
-      if (currentStatus != _lastKnownPermissionStatus) {
-        print('[SettingsScreen] Permission status changed: $_lastKnownPermissionStatus -> $currentStatus');
-      }
+    if (_permissionCheckInProgress || !mounted) return;
+    _permissionCheckInProgress = true;
+    try {
+      final previousStatus = _lastKnownPermissionStatus ??
+          await _notificationService.isNotificationPermissionGranted();
+      final currentStatus = await _notificationService.checkAndUpdatePermissionStatus();
       _lastKnownPermissionStatus = currentStatus;
-      if (mounted) {
-        print('[SettingsScreen] Invalidating settings provider due to permission change...');
+      if (mounted && (forceUpdate || currentStatus != previousStatus)) {
         ref.invalidate(settingsProvider);
       }
+    } catch (error) {
+      debugPrint('[SettingsScreen] Permission sync failed: $error');
+    } finally {
+      _permissionCheckInProgress = false;
     }
   }
 
-  void _stopPermissionMonitoring() {
-    print('[SettingsScreen] Stopping permission monitoring...');
-    _permissionCheckTimer?.cancel();
-    _permissionCheckTimer = null;
-  }
-
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) async {
+  void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      print('[SettingsScreen] App resumed, checking permission status immediately...');
-      // Immediately check and force update when app resumes from settings
-      await _checkPermissionStatus(forceUpdate: true);
-    } else if (state == AppLifecycleState.paused) {
-      print('[SettingsScreen] App paused');
+      _checkPermissionStatus(forceUpdate: true);
     }
   }
 
