@@ -53,14 +53,11 @@ jobs:
           s = p.read_text()
           assert 'AndroidScheduleMode.exactAllowWhileIdle' in s
           p.write_text(s.replace('AndroidScheduleMode.exactAllowWhileIdle', '(await canScheduleExactAlarms()) ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle'))
-          p = Path('test/widget_test.dart')
-          s = p.read_text()
-          s = "import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\nimport 'package:sqflite_common_ffi/sqflite_ffi.dart';\nimport 'package:flutter/services.dart';\nimport 'package:flutter_local_notifications/flutter_local_notifications.dart';\nimport 'package:flutter_local_notifications_platform_interface/flutter_local_notifications_platform_interface.dart';\n" + s
-          s = s.replace('void main() {', "void main() {\n  TestWidgetsFlutterBinding.ensureInitialized();\n  setUpAll(() { sqfliteFfiInit(); databaseFactory = databaseFactoryFfi; FlutterLocalNotificationsPlatform.instance = AndroidFlutterLocalNotificationsPlugin(); });\n  setUp(() { SharedPreferences.setMockInitialValues({'notification_permission_requested': true, 'notification_permission_granted': false}); TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('dexterous.com/flutter/local_notifications'), (call) async { switch (call.method) { case 'areNotificationsEnabled': case 'canScheduleExactNotifications': case 'requestNotificationsPermission': case 'requestExactAlarmsPermission': return false; case 'initialize': return true; case 'pendingNotificationRequests': case 'getActiveNotifications': return []; default: return null; } }); });\n  tearDown(() { TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('dexterous.com/flutter/local_notifications'), null); });")
-          assert 'const CaffeineTrackerApp()' in s
-          s = s.replace('const CaffeineTrackerApp()', 'const ProviderScope(child: CaffeineTrackerApp())')
-          p.write_text(s)
           PY
+      - name: Run Flutter tests
+        run: |
+          flutter pub get
+          flutter test --reporter expanded
       - name: Build unsigned Android App Bundle
         run: |
           flutter pub get
@@ -72,10 +69,6 @@ jobs:
           path: build/app/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 7
-      - name: Run Flutter tests
-        run: |
-          flutter pub add --dev sqflite_common_ffi:2.3.6
-          flutter test --reporter expanded
       - name: Prepare Android emulator smoke test
         if: always()
         run: |
