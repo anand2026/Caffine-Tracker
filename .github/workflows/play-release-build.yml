@@ -76,3 +76,90 @@ jobs:
         run: |
           flutter pub add --dev sqflite_common_ffi:2.3.6
           flutter test --reporter expanded
+      - name: Prepare Android emulator smoke test
+        if: always()
+        run: |
+          flutter build apk --debug
+          cat > "$RUNNER_TEMP/capture_play_screens.py" <<'PY'
+          import pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+          
+          PACKAGE = 'com.morphravan.caffeinetracker'
+          OUT = pathlib.Path('play-screenshots')
+          OUT.mkdir(exist_ok=True)
+          
+          def adb(*args, timeout=40):
+              return subprocess.check_output(['adb', *args], timeout=timeout)
+          
+          def nodes():
+              adb('shell', 'uiautomator', 'dump', '/sdcard/play-window.xml')
+              return list(ET.fromstring(adb('shell', 'cat', '/sdcard/play-window.xml')).iter('node'))
+          
+          def find_and_tap(label, attempts=10):
+              for _ in range(attempts):
+                  try:
+                      for node in nodes():
+                          text = node.get('text', '') + '\n' + node.get('content-desc', '')
+                          if label.casefold() in [line.strip().casefold() for line in text.splitlines()]:
+                              nums = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
+                              if len(nums) == 4 and nums[2] > nums[0] and nums[3] > nums[1]:
+                                  adb('shell', 'input', 'tap', str((nums[0]+nums[2])//2), str((nums[1]+nums[3])//2))
+                                  time.sleep(2)
+                                  return True
+                  except (subprocess.SubprocessError, ET.ParseError):
+                      pass
+                  time.sleep(2)
+              return False
+          
+          def capture(name, expected_label):
+              time.sleep(3)
+              tree = nodes()
+              labels = ' '.join((n.get('text','') + ' ' + n.get('content-desc','')) for n in tree)
+              assert any(n.get('package') == PACKAGE for n in tree), 'App is not foregrounded'
+              assert expected_label.casefold() in labels.casefold(), f'Expected screen label {expected_label} not visible: {labels[:500]}'
+              assert 'enable notifications' not in labels.casefold(), 'Notification dialog still visible'
+              result = adb('exec-out', 'screencap', '-p')
+              assert result.startswith(b'\x89PNG\r\n\x1a\n'), 'Invalid screenshot'
+              (OUT / name).write_bytes(result)
+              print('Captured live app:', name)
+          
+          adb('install', '-r', '-g', 'build/app/outputs/flutter-apk/app-debug.apk', timeout=120)
+          adb('shell', 'wm', 'size', '1080x1920')
+          adb('shell', 'wm', 'density', '420')
+          adb('shell', 'cmd', 'uimode', 'night', 'no')
+          adb('shell', 'monkey', '-p', PACKAGE, '-c', 'android.intent.category.LAUNCHER', '1')
+          time.sleep(10)
+          find_and_tap('Not Now', attempts=2)
+          find_and_tap('Allow', attempts=2)
+          assert find_and_tap('Home'), 'Home tab not found'
+          capture('01-home.png', 'Home')
+          assert find_and_tap('History'), 'History tab not found'
+          capture('02-history.png', 'History')
+          assert find_and_tap('Statistics'), 'Statistics tab not found'
+          capture('03-statistics.png', 'Statistics')
+          PY
+      - name: Enable emulator acceleration on disposable CI runner
+        if: always()
+        run: |
+          if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+      - name: Capture actual app screens on Android emulator
+        if: always()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 "$RUNNER_TEMP/capture_play_screens.py"
+      - name: Save verified Android screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: caffeine-tracker-android-screenshots
+          path: play-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7
